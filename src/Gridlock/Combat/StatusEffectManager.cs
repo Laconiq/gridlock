@@ -11,18 +11,10 @@ namespace Gridlock.Combat
         public float DamageMultiplier { get; private set; } = 1f;
         public float VulnerabilityMultiplier { get; private set; } = 1f;
 
-        public StatusEffectManager() : this(null) { }
-
         public StatusEffectManager(IDamageable? damageable)
         {
             _damageable = damageable;
         }
-
-        public void SetDamageable(IDamageable? damageable)
-        {
-            _damageable = damageable;
-        }
-
         public bool HasEffectOfType(StatusEffectType type)
         {
             for (int i = 0; i < _activeEffects.Count; i++)

@@ -20,7 +20,7 @@ namespace Gridlock.Mods.Pipeline.Stages
             {
                 var enemy = entries[i];
                 if (!enemy.IsAlive) continue;
-                if (ctx.HitInstances != null && ctx.HitInstances.Contains(enemy.EntityId)) continue;
+                if (ctx.HitInstances.Contains(enemy.EntityId)) continue;
 
                 var diff = enemy.Position - ctx.Position;
                 diff = new Vector3(diff.X, 0f, diff.Z);

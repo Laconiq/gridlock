@@ -9,7 +9,7 @@ namespace Gridlock.Mods.Pipeline.Stages
         public void Execute(ref ModContext ctx)
         {
             float percent = LeechPercent;
-            if (ctx.Synergies != null && ctx.Synergies.Contains(SynergyEffect.Vampire))
+            if (ctx.Synergies.Contains(SynergyEffect.Vampire))
                 percent = 0.4f;
             ctx.ObjectiveHealer?.Heal(ctx.Damage * percent);
         }

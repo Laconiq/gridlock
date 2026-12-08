@@ -13,8 +13,7 @@ namespace Gridlock.Core
         public static void Setup(
             GridManager gridManager,
             TowerPlacement towerPlacement,
-            GameManager gameManager,
-            GameStats gameStats)
+            GameManager gameManager)
         {
             var def = gridManager.Definition;
             var spawnPositions = gridManager.SpawnPositions;
@@ -56,7 +55,6 @@ namespace Gridlock.Core
             }
 
             gameManager.SetState(GameState.Wave);
-            gameStats.SetWave(1);
         }
     }
 }

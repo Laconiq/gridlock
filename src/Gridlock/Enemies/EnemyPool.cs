@@ -21,10 +21,5 @@ namespace Gridlock.Enemies
         {
             _pool.Push(enemy);
         }
-
-        public void Clear()
-        {
-            _pool.Clear();
-        }
     }
 }

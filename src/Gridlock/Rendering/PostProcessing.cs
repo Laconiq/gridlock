@@ -37,14 +37,8 @@ namespace Gridlock.Rendering
         public float ChromaticIntensity { get; set; }
         public float VignetteIntensity { get; set; } = 0.3f;
 
-        public int ScreenWidth => _screenW;
-        public int ScreenHeight => _screenH;
-
         const int BloomIterations = 3;
         const string ShaderPath = "resources/shaders/glsl330/";
-
-        public int InternalWidth => _internalW;
-        public int InternalHeight => _internalH;
 
         private readonly float[] _texel = new float[2];
         private readonly float[] _vignetteColor = { 0f, 0.05f, 0.1f };

@@ -26,7 +26,6 @@ namespace Gridlock.Core
         private bool _csvHeaderWritten;
 
         public bool Enabled { get; set; }
-        public int FrameCount => _frameCount;
 
         public Profiler()
         {
@@ -72,7 +71,6 @@ namespace Gridlock.Core
 
             var data = _sections[frame.Name];
             data.TotalMs += frame.SelfMs;
-            data.Count++;
             if (frame.SelfMs > data.MaxMs) data.MaxMs = frame.SelfMs;
 
             _currentFrame[frame.Name] = _currentFrame.GetValueOrDefault(frame.Name) + frame.SelfMs;
@@ -93,7 +91,6 @@ namespace Gridlock.Core
 
             var snap = new FrameSnapshot
             {
-                FrameIndex = _frameCount,
                 TotalMs = totalFrameMs,
                 Sections = new Dictionary<string, double>(_currentFrame)
             };
@@ -215,12 +212,10 @@ namespace Gridlock.Core
         {
             public double TotalMs;
             public double MaxMs;
-            public int Count;
         }
 
         private struct FrameSnapshot
         {
-            public int FrameIndex;
             public double TotalMs;
             public Dictionary<string, double> Sections;
         }

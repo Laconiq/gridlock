@@ -35,7 +35,6 @@ namespace Gridlock.Grid
         private const float IdleThreshold = 0.0001f;
         private bool _sleeping;
 
-        public int VertexCount => _positions.Length;
         public Vector3[] Positions => _positions;
         public Vector4[] Colors => _colors;
         public bool Initialized => _initialized;

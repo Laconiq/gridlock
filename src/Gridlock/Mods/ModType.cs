@@ -52,10 +52,5 @@ namespace Gridlock.Mods
         {
             return type >= ModType.Burn && type <= ModType.Leech;
         }
-
-        public static bool IsConditional(this ModType type)
-        {
-            return type >= ModType.IfBurning && type <= ModType.IfLow;
-        }
     }
 }

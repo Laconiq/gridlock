@@ -53,8 +53,6 @@ namespace Gridlock.Core
 
         private void OnWaveCleared(int waveNumber)
         {
-            _gameStats.SetWave(waveNumber);
-
             _particles.BurstSphere(_gridManager.ObjectivePosition + new Vector3(0, 2, 0),
                 40, 6f, 3f, 1.5f, new Color(0, 255, 200, 255));
 

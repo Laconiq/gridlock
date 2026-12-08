@@ -21,7 +21,6 @@ namespace Gridlock.Mods
         private bool _destroyed;
 
         public Vector3 Position => _ctx.Position;
-        public Vector3 Direction => _ctx.Direction;
         public bool IsDestroyed => _destroyed;
         public ModContext Context => _ctx;
 

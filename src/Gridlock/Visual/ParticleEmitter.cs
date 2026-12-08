@@ -11,15 +11,13 @@ namespace Gridlock.Visual
         public float Life;
         public float MaxLife;
         public float Size;
-        public float Rotation;
-        public float AngularVelocity;
         public float Gravity;
         public byte R, G, B, A;
     }
 
     public sealed class ParticleEmitter
     {
-        public static ParticleEmitter Instance { get; private set; } = new();
+        public static ParticleEmitter? Instance { get; private set; }
 
         private readonly Particle[] _particles;
         private int _count;
@@ -59,8 +57,6 @@ namespace Gridlock.Visual
                 p.Life = 0f;
                 p.MaxLife = lt;
                 p.Size = sz;
-                p.Rotation = Random.Shared.NextSingle() * MathF.Tau;
-                p.AngularVelocity = (Random.Shared.NextSingle() - 0.5f) * 6f;
                 p.Gravity = gravity;
                 p.R = color.R;
                 p.G = color.G;
@@ -92,8 +88,6 @@ namespace Gridlock.Visual
                 p.Life = 0f;
                 p.MaxLife = lt;
                 p.Size = sz;
-                p.Rotation = Random.Shared.NextSingle() * MathF.Tau;
-                p.AngularVelocity = (Random.Shared.NextSingle() - 0.5f) * 6f;
                 p.Gravity = gravity;
                 p.R = color.R;
                 p.G = color.G;
@@ -117,7 +111,6 @@ namespace Gridlock.Visual
 
                 p.Velocity.Y -= p.Gravity * dt;
                 p.Position += p.Velocity * dt;
-                p.Rotation += p.AngularVelocity * dt;
             }
         }
 
@@ -141,15 +134,12 @@ namespace Gridlock.Visual
                 byte cb = (byte)(p.B + (255 - p.B) * whiteBlend);
                 byte a = (byte)Math.Clamp((int)(p.A * fade), 0, 255);
 
-                var drawPos = new System.Numerics.Vector3(p.Position.X, p.Position.Y, p.Position.Z);
-
-                Raylib.DrawCube(drawPos, size, size, size,
-                    new Color(cr, cg, cb, a));
+                Raylib.DrawCube(p.Position, size, size, size, new Color(cr, cg, cb, a));
 
                 if (fade > 0.3f)
                 {
                     byte glowA = (byte)Math.Clamp((int)(a * 0.3f), 0, 255);
-                    Raylib.DrawCube(drawPos, size * 1.8f, size * 1.8f, size * 1.8f,
+                    Raylib.DrawCube(p.Position, size * 1.8f, size * 1.8f, size * 1.8f,
                         new Color(cr, cg, cb, glowA));
                 }
             }

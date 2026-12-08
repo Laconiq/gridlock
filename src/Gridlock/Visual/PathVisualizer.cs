@@ -212,12 +212,5 @@ namespace Gridlock.Visual
             byte a = (byte)Math.Clamp((int)(baseCol.A + (pulseCol.A - baseCol.A) * t), 0, 255);
             return new Color(r, g, b, a);
         }
-
-        public void Clear()
-        {
-            _routes.Clear();
-            _warpedRoutes.Clear();
-            _segmentNorms.Clear();
-        }
     }
 }

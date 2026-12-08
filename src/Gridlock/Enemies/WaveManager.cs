@@ -8,7 +8,6 @@ namespace Gridlock.Enemies
     {
         private readonly List<WaveDefinition> _waves;
         private readonly EnemySpawner _spawner;
-        private readonly float _waveClearedDuration;
 
         private int _currentWave;
         private int _aliveCount;
@@ -21,11 +20,10 @@ namespace Gridlock.Enemies
 
         public event Action<int>? OnWaveCleared;
 
-        public WaveManager(List<WaveDefinition> waves, EnemySpawner spawner, float waveClearedDuration = 2f)
+        public WaveManager(List<WaveDefinition> waves, EnemySpawner spawner)
         {
             _waves = waves;
             _spawner = spawner;
-            _waveClearedDuration = waveClearedDuration;
 
             var gm = GameManager.Instance;
             if (gm != null)

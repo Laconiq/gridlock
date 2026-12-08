@@ -29,11 +29,7 @@ namespace Gridlock.Core
                 _modPanel.Close();
         }
 
-        private void StartWave()
-        {
-            _gameManager.SetState(GameState.Wave);
-            _gameStats.SetWave(_waveManager.CurrentWave + 1);
-        }
+        private void StartWave() => _gameManager.SetState(GameState.Wave);
 
         private void HandlePlacementInput()
         {

@@ -85,7 +85,7 @@ namespace Gridlock.Core
 
         public void StartBenchmark()
         {
-            BenchmarkRunner.Setup(_gridManager, _towerPlacement, _gameManager, _gameStats);
+            BenchmarkRunner.Setup(_gridManager, _towerPlacement, _gameManager);
         }
 
         public void Initialize()

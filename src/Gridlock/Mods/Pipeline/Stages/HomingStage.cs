@@ -26,7 +26,7 @@ namespace Gridlock.Mods.Pipeline.Stages
             if (toTarget.LengthSquared() < 0.001f) return;
 
             var desired = Vector3.Normalize(toTarget);
-            bool isMissile = ctx.Synergies != null && ctx.Synergies.Contains(SynergyEffect.Missile);
+            bool isMissile = ctx.Synergies.Contains(SynergyEffect.Missile);
             ctx.Direction = isMissile
                 ? desired
                 : Vector3.Normalize(Vector3.Lerp(ctx.Direction, desired, TurnSpeed * ctx.DeltaTime));
@@ -42,7 +42,7 @@ namespace Gridlock.Mods.Pipeline.Stages
             {
                 var enemy = entries[i];
                 if (!enemy.IsAlive) continue;
-                if (ctx.HitInstances != null && ctx.HitInstances.Contains(enemy.EntityId))
+                if (ctx.HitInstances.Contains(enemy.EntityId))
                     continue;
 
                 var diff = enemy.Position - ctx.Position;

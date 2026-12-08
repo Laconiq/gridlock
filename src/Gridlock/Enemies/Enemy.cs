@@ -26,9 +26,6 @@ namespace Gridlock.Enemies
         public bool IsAlive => Health.IsAlive;
         public EnemyHealth Health { get; }
         public StatusEffectManager StatusEffects { get; }
-        public float MoveSpeed => _moveSpeed;
-        public float NormalizedSpeed { get; private set; }
-        public int RouteIndex => _routeIndex;
         private EnemyData _data;
         public EnemyData Data => _data;
 
@@ -76,8 +73,6 @@ namespace Gridlock.Enemies
 
             if (_followingRoute && _route != null)
                 FollowRouteStep(speed, dt);
-
-            NormalizedSpeed = _moveSpeed > 0f ? Math.Clamp(speed / _moveSpeed, 0f, 1f) : 0f;
         }
 
         private void FollowRouteStep(float speed, float dt)
@@ -167,7 +162,6 @@ namespace Gridlock.Enemies
             _followingRoute = false;
             _reachedObjective = false;
             Despawned = false;
-            NormalizedSpeed = 0f;
 
             Health.Reset(data.MaxHP);
             Health.SetStatusEffects(StatusEffects);

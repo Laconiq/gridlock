@@ -13,10 +13,8 @@ namespace Gridlock.Core
 
         public float CurrentHP => _currentHP;
         public float MaxHP => _maxHP;
-        public float HPNormalized => _maxHP > 0f ? _currentHP / _maxHP : 0f;
         public bool IsAlive => _currentHP > 0f;
 
-        public event Action<float, float>? OnHPChanged;
         public event Action? OnDestroyed;
 
         public ObjectiveController(float defaultHP = 100f)
@@ -40,7 +38,6 @@ namespace Gridlock.Core
         {
             float previous = _currentHP;
             _currentHP = value;
-            OnHPChanged?.Invoke(_currentHP, _maxHP);
 
             if (previous > 0f && _currentHP <= 0f)
                 OnDestroyed?.Invoke();

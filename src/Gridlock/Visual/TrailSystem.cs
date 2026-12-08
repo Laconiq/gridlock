@@ -12,8 +12,6 @@ namespace Gridlock.Visual
 
     public sealed class TrailSystem
     {
-        public static TrailSystem Instance { get; private set; } = new();
-
         private const int MaxTrails = 256;
         private const int MaxPoints = 64;
         private const int MaxPointsMask = MaxPoints - 1;
@@ -43,8 +41,6 @@ namespace Gridlock.Visual
 
             for (int i = 0; i < MaxTrails; i++)
                 _points[i] = new TrailPoint[MaxPoints];
-
-            Instance = this;
         }
 
         public int CreateTrail(float duration, float width, Color startColor, Color endColor, Color? midColor = null)

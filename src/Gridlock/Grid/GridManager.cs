@@ -17,7 +17,6 @@ namespace Gridlock.Grid
         public GridDefinition Definition => _definition;
         public Vector3 ObjectivePosition => _objectivePosition;
         public IReadOnlyList<Vector3> SpawnPositions => _spawnPositions;
-        public int RouteCount => _worldRoutes.Count;
         public Vector3 GridOrigin => _gridOrigin;
 
         public event Action<int, int, CellType>? OnCellChanged;
@@ -88,16 +87,6 @@ namespace Gridlock.Grid
                 _gridOrigin.X + (gridPos.X + 0.5f) * _definition.CellSize,
                 0f,
                 _gridOrigin.Z + (gridPos.Y + 0.5f) * _definition.CellSize
-            );
-        }
-
-        public Vector2Int WorldToGrid(Vector3 worldPos)
-        {
-            int x = (int)MathF.Floor((worldPos.X - _gridOrigin.X) / _definition.CellSize);
-            int y = (int)MathF.Floor((worldPos.Z - _gridOrigin.Z) / _definition.CellSize);
-            return new Vector2Int(
-                Math.Clamp(x, 0, _definition.Width - 1),
-                Math.Clamp(y, 0, _definition.Height - 1)
             );
         }
 
