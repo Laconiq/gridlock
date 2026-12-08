@@ -39,6 +39,7 @@ if (benchmark || profile)
 var game = new GameLoop();
 game.Initialize();
 
+game.BenchmarkMode = benchmark;
 if (benchmark || screenshot)
     game.StartBenchmark();
 

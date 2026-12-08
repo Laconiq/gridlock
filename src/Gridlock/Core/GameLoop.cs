@@ -78,6 +78,11 @@ namespace Gridlock.Core
 
         public void RequestScreenshot(string path) => _pendingScreenshot = path;
 
+        // Benchmarks run uncapped: stepping one fixed tick per rendered frame keeps the simulated
+        // load identical from run to run instead of depending on how fast the machine renders.
+        // Waves chain automatically so the run never sits idle in the preparation phase.
+        public bool BenchmarkMode { get; set; }
+
         public void StartBenchmark()
         {
             BenchmarkRunner.Setup(_gridManager, _towerPlacement, _gameManager, _gameStats);
@@ -188,13 +193,15 @@ namespace Gridlock.Core
             var prof = Profiler.Instance;
             _frameSw.Restart();
 
-            float frameDt = Raylib.GetFrameTime();
+            float frameDt = BenchmarkMode ? FixedDt : Raylib.GetFrameTime();
             if (frameDt > MaxAccumulator)
                 frameDt = MaxAccumulator;
 
             _input.Poll();
 
             HandleGlobalInput();
+            if (BenchmarkMode && _gameManager.CurrentState == GameState.Preparing)
+                StartWave();
 
             prof.Begin("FixedUpdate");
             _accumulator += frameDt;

@@ -70,11 +70,10 @@ dotnet publish -c Release -o ../../publish
 ```bash
 cd src/Gridlock
 
-# Benchmark: no VSync, 8 towers near spawn with Split+Pierce, output report
-dotnet run -- --benchmark --frames 1200
-
-# Longer benchmark (30s of combat)
-dotnet run -- --benchmark --frames 1800
+# Benchmark: no VSync, 8 towers near spawn with Split+Pierce, output report.
+# One fixed 1/60s tick per frame and waves chained automatically, so 3600 frames = 60s of combat
+# whatever the render speed.
+dotnet run -c Release -- --benchmark --frames 3600
 
 # Profile with CSV export (with VSync, manual play)
 dotnet run -- --profile
@@ -83,7 +82,7 @@ dotnet run -- --profile
 dotnet run -- --screenshot
 ```
 
-Benchmark setup lives in `BenchmarkRunner.cs` — places 8 towers on TowerSlot cells sorted by distance to spawn, applies an aggressive mod preset (Heavy+Split+Swift+Pierce), then starts wave 1.
+Benchmark setup lives in `BenchmarkRunner.cs` — places 8 towers on TowerSlot cells sorted by distance to spawn, applies an aggressive mod preset (Heavy+Split+Swift+Pierce), then starts wave 1. `GameLoop.BenchmarkMode` makes the step deterministic and restarts a wave as soon as one is cleared.
 
 Output files (gitignored):
 - `profile.csv` — per-frame timing data for each profiled section
