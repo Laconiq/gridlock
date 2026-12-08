@@ -39,7 +39,8 @@ if (benchmark || profile)
 var game = new GameLoop();
 game.Initialize();
 
-game.BenchmarkMode = benchmark;
+game.BenchmarkMode = benchmark || screenshot;
+int screenshotFrame = benchFrames > 0 ? benchFrames : 120;
 if (benchmark || screenshot)
     game.StartBenchmark();
 
@@ -47,18 +48,18 @@ int frame = 0;
 var benchSw = System.Diagnostics.Stopwatch.StartNew();
 while (!Raylib.WindowShouldClose())
 {
-    if (screenshot && frame == 120)
-        game.RequestScreenshot("screenshot.png");
+    if (screenshot && frame == screenshotFrame)
+        game.RequestScreenshot(Path.Combine(launchDir, "screenshot.png"));
 
     game.RunFrame();
     frame++;
 
     if (benchmark)
     {
-        if (benchFrames > 0 && frame >= benchFrames) break;
+        if (!screenshot && benchFrames > 0 && frame >= benchFrames) break;
         if (benchFrames == 0 && benchSw.Elapsed.TotalSeconds >= benchSeconds) break;
     }
-    if (screenshot && frame >= 130)
+    if (screenshot && frame >= screenshotFrame + 10)
         break;
 }
 
