@@ -16,10 +16,7 @@ namespace Gridlock.Core
         {
             tower.Executor.OnProjectileSpawned += OnProjectileSpawned;
 
-            if (_warpManager.Initialized)
-            {
-                _warpManager.Shockwave(tower.Position, 5f, 3f, new Color(0, 255, 179, 255));
-            }
+            _warpManager.Shockwave(tower.Position, 5f, 3f, new Color(0, 255, 179, 255));
 
             _particles.Burst(tower.Position + new Vector3(0, 0.5f, 0), 20, 3f, 5f, 0.8f,
                 new Color(0, 255, 179, 200));
@@ -29,8 +26,7 @@ namespace Gridlock.Core
 
         private void OnEnemyKilled(Vector3 position)
         {
-            if (_warpManager.Initialized)
-                _warpManager.Shockwave(position, 5.5f, 6f, new Color(255, 38, 38, 255));
+            _warpManager.Shockwave(position, 5.5f, 6f, new Color(255, 38, 38, 255));
 
             _particles.BurstSphere(position, 20, 5f, 5f, 0.6f, new Color(255, 38, 38, 255));
 
@@ -56,8 +52,7 @@ namespace Gridlock.Core
             _particles.BurstSphere(_gridManager.ObjectivePosition + new Vector3(0, 2, 0),
                 40, 6f, 3f, 1.5f, new Color(0, 255, 200, 255));
 
-            if (_warpManager.Initialized)
-                _warpManager.Shockwave(_gridManager.ObjectivePosition, 5f, 10f, new Color(0, 255, 200, 255));
+            _warpManager.Shockwave(_gridManager.ObjectivePosition, 5f, 10f, new Color(0, 255, 200, 255));
 
             _soundManager.Play(SoundType.WaveComplete);
             _soundManager.Play(SoundType.UIAnnounce);
@@ -94,8 +89,7 @@ namespace Gridlock.Core
                 if (_modPanel.IsOpen) _modPanel.Close();
                 _selectedTower = null;
 
-                if (_warpManager.Initialized)
-                    _warpManager.Shockwave(_gridManager.ObjectivePosition, 8f, 15f, new Color(255, 0, 0, 255));
+                _warpManager.Shockwave(_gridManager.ObjectivePosition, 8f, 15f, new Color(255, 0, 0, 255));
 
                 _particles.BurstSphere(_gridManager.ObjectivePosition, 60, 8f, 5f, 2f,
                     new Color(255, 50, 50, 255));
@@ -111,8 +105,6 @@ namespace Gridlock.Core
             _voxelPool.Clear();
             _impactFlash.Clear();
             _damageText.Clear();
-            _towerSpinAngles.Clear();
-            _towerBobPhases.Clear();
             _bloomPulse = BaseBloomIntensity;
             _chromaticDecay = 0f;
             _enemySpawner.Clear();

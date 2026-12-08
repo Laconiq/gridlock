@@ -39,6 +39,8 @@ namespace Gridlock.Grid
         public Vector4[] Colors => _colors;
         public bool Initialized => _initialized;
         public bool IsSleeping => _sleeping;
+        // Bumped whenever Positions/Colors change, so the renderer only re-uploads the mesh then.
+        public int Version { get; private set; }
 
         public void Init(int resX, int resZ, float width, float height, Vector3[] restPositions)
         {
@@ -153,6 +155,7 @@ namespace Gridlock.Grid
             SimulateSprings(dt);
             DiffuseTints(dt);
             ComputeVertexColors();
+            Version++;
 
             if (_totalEnergy < IdleThreshold)
             {

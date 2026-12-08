@@ -19,7 +19,7 @@ namespace Gridlock.Rendering
         public LineBatch()
         {
             _positions = new Vector3[MaxLines * 2];
-            _colors = new Color[MaxLines * 2];
+            _colors = new Color[MaxLines];
         }
 
         public void Begin()
@@ -33,8 +33,7 @@ namespace Gridlock.Rendering
             int i = _count * 2;
             _positions[i] = a;
             _positions[i + 1] = b;
-            _colors[i] = color;
-            _colors[i + 1] = color;
+            _colors[_count] = color;
             _count++;
         }
 
@@ -124,38 +123,41 @@ namespace Gridlock.Rendering
             if (_count == 0) return;
 
             Rlgl.Begin(GlLines);
+            // rlgl keeps the current colour between vertices, so it is only sent when it changes:
+            // a batch is mostly long runs of identically coloured lines.
+            uint lastColor = 0;
+            bool hasColor = false;
             for (int i = 0; i < _count; i++)
             {
                 int vi = i * 2;
                 var a = _positions[vi];
                 var b = _positions[vi + 1];
-                var ca = _colors[vi];
-                var cb = _colors[vi + 1];
+                var c = _colors[i];
 
-                Rlgl.Color4ub(ca.R, ca.G, ca.B, ca.A);
+                uint packed = (uint)(c.R | c.G << 8 | c.B << 16 | c.A << 24);
+                if (!hasColor || packed != lastColor)
+                {
+                    Rlgl.Color4ub(c.R, c.G, c.B, c.A);
+                    lastColor = packed;
+                    hasColor = true;
+                }
+
                 Rlgl.Vertex3f(a.X, a.Y, a.Z);
-                Rlgl.Color4ub(cb.R, cb.G, cb.B, cb.A);
                 Rlgl.Vertex3f(b.X, b.Y, b.Z);
 
-                var dir = b - a;
-                float len = dir.Length();
+                float dirX = b.X - a.X;
+                float dirZ = b.Z - a.Z;
+                float len = (b - a).Length();
                 if (len < 0.001f) continue;
 
-                float invLen = 1f / len;
-                float dx = dir.X * invLen;
-                float dz = dir.Z * invLen;
-                float ox = -dz * LineThickness;
+                float scale = LineThickness / len;
+                float ox = -dirZ * scale;
                 float oy = LineThickness * 0.7f;
-                float oz = dx * LineThickness;
+                float oz = dirX * scale;
 
-                Rlgl.Color4ub(ca.R, ca.G, ca.B, ca.A);
                 Rlgl.Vertex3f(a.X + ox, a.Y + oy, a.Z + oz);
-                Rlgl.Color4ub(cb.R, cb.G, cb.B, cb.A);
                 Rlgl.Vertex3f(b.X + ox, b.Y + oy, b.Z + oz);
-
-                Rlgl.Color4ub(ca.R, ca.G, ca.B, ca.A);
                 Rlgl.Vertex3f(a.X - ox, a.Y - oy, a.Z - oz);
-                Rlgl.Color4ub(cb.R, cb.G, cb.B, cb.A);
                 Rlgl.Vertex3f(b.X - ox, b.Y - oy, b.Z - oz);
             }
             Rlgl.End();

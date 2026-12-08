@@ -16,9 +16,13 @@ namespace Gridlock.Core
 {
     public sealed partial class GameLoop
     {
-        private void Render3D(Camera3D cam)
+        // Two phases, so the blend state (and with it the draw batch) flips once per frame instead
+        // of once per system: everything opaque first, then every glow in a single additive pass
+        // that tests depth without writing it, so glows never hide one another.
+        private void Render3D()
         {
             var prof = Profiler.Instance;
+            float time = (float)Raylib.GetTime();
 
             prof.Begin("  R.Grid");
             _gridVisual.Render();
@@ -26,31 +30,33 @@ namespace Gridlock.Core
                 DrawFallbackGrid();
             prof.End();
 
-            prof.Begin("  R.Path");
-            _pathVisualizer.Render(cam);
+            prof.Begin("  R.Solid");
+            _pathVisualizer.RenderSolid();
+            DrawTowersSolid(time);
+            DrawEnemiesSolid(time);
+            int projectileCount = CacheProjectiles(time);
+            DrawBillboardBatch(projectileCount, 1f, 255);
+            DrawPickups(time, glow: false);
+            DrawPlacementPreview(time, glow: false);
+            _voxelPool.RenderSolid();
             prof.End();
 
-            prof.Begin("  R.Towers");
-            DrawTowers();
-            prof.End();
+            Raylib.BeginBlendMode(BlendMode.Additive);
+            Rlgl.DisableDepthMask();
 
-            prof.Begin("  R.Enemies");
-            DrawEnemies();
+            prof.Begin("  R.Glow");
+            _pathVisualizer.RenderGlow();
+            DrawTowersGlow(time);
+            DrawEnemiesGlow(time);
+            DrawBillboardBatch(projectileCount, 1.6f, 30);
+            DrawBillboardBatch(projectileCount, 2.4f, 12);
+            DrawPickups(time, glow: true);
+            DrawPlacementPreview(time, glow: true);
+            _voxelPool.RenderGlow();
             prof.End();
 
             prof.Begin("  R.Trails");
-            _trails.Render(cam);
-            prof.End();
-
-            prof.Begin("  R.Projectiles");
-            DrawProjectiles();
-            prof.End();
-
-            DrawPickups();
-            DrawPlacementPreview();
-
-            prof.Begin("  R.Voxels");
-            _voxelPool.Render();
+            _trails.Render();
             prof.End();
 
             prof.Begin("  R.ImpactFlash");
@@ -60,6 +66,9 @@ namespace Gridlock.Core
             prof.Begin("  R.Particles");
             _particles.Render();
             prof.End();
+
+            Raylib.EndBlendMode();
+            Rlgl.EnableDepthMask();
         }
 
         private void DrawFallbackGrid()
@@ -77,9 +86,7 @@ namespace Gridlock.Core
                     if (cell == CellType.Blocked && _gridManager.Definition.GetCell(x, y) == CellType.Blocked) continue;
 
                     var worldPos = _gridManager.GridToWorld(new Vector2Int(x, y));
-                    float warpY = _warpManager.Initialized
-                        ? _warpManager.GetWarpOffset(worldPos.X, worldPos.Z)
-                        : 0f;
+                    float warpY = _warpManager.GetWarpOffset(worldPos.X, worldPos.Z);
 
                     var color = cell switch
                     {
@@ -113,163 +120,125 @@ namespace Gridlock.Core
             }
         }
 
-        private void DrawTowers()
+        private const float TowerSpinSpeed = 30f * MathF.PI / 180f;
+        private const float TowerBobSpeed = 2f;
+        private const float TowerBobHeight = 0.06f;
+        // Golden angle: spreads the per-tower animation phase without storing any state.
+        private const float TowerPhaseStep = 2.399963f;
+
+        private static readonly Color TowerSelectedColor = new(0, 255, 200, 255);
+        private static readonly Color TowerBaseColor = new(0, 180, 255, 200);
+        private static readonly Color TowerBaseHoverColor = new(0, 230, 255, 240);
+        private static readonly Color TowerTurretColor = new(0, 220, 255, 220);
+        private static readonly Color TowerTurretHoverColor = new(0, 245, 255, 245);
+
+        private void DrawTowersSolid(float time)
         {
-            float time = (float)Raylib.GetTime();
-            float dt = Raylib.GetFrameTime();
             var lb = _lineBatch;
 
-            // Solid pass — all towers batched
             lb.Begin();
             foreach (var tower in _towerPlacement.PlacedTowers)
             {
-                int id = tower.EntityId;
+                TowerPose(tower, time, out var pos, out var turretPos, out float spin, out var baseColor, out var turretColor);
 
-                if (!_towerBobPhases.ContainsKey(id))
-                    _towerBobPhases[id] = Random.Shared.NextSingle() * MathF.Tau;
-                if (!_towerSpinAngles.ContainsKey(id))
-                    _towerSpinAngles[id] = 0f;
-
-                _towerSpinAngles[id] += 30f * dt;
-
-                float warpY = _warpManager.Initialized
-                    ? _warpManager.GetWarpOffset(tower.Position.X, tower.Position.Z)
-                    : 0f;
-
-                var pos = new Vector3(tower.Position.X, 0.5f + warpY, tower.Position.Z);
-                bool selected = _selectedTower == tower;
-                bool hovered = _hoveredTower == tower && !selected;
-
-                var baseWireColor = selected
-                    ? new Color((byte)0, (byte)255, (byte)200, (byte)255)
-                    : hovered
-                        ? new Color((byte)0, (byte)230, (byte)255, (byte)240)
-                        : new Color((byte)0, (byte)180, (byte)255, (byte)200);
-
-                float bobPhase = _towerBobPhases[id];
-                float bob = MathF.Sin(time * 2f + bobPhase) * 0.06f;
-                var turretPos = new Vector3(tower.Position.X, 1.2f + warpY + bob, tower.Position.Z);
-
-                var turretColor = selected
-                    ? new Color((byte)0, (byte)255, (byte)200, (byte)255)
-                    : hovered
-                        ? new Color((byte)0, (byte)245, (byte)255, (byte)245)
-                        : new Color((byte)0, (byte)220, (byte)255, (byte)220);
-
-                float spin = _towerSpinAngles[id] * MathF.PI / 180f;
-
-                lb.CubeWires(pos, 1.6f, 1.0f, 1.6f, baseWireColor);
-                lb.CubeWires(pos, 1.58f, 0.98f, 1.58f, baseWireColor);
-                lb.CubeWires(pos, 1.62f, 1.02f, 1.62f, baseWireColor);
+                lb.CubeWires(pos, 1.6f, 1.0f, 1.6f, baseColor);
+                lb.CubeWires(pos, 1.58f, 0.98f, 1.58f, baseColor);
+                lb.CubeWires(pos, 1.62f, 1.02f, 1.62f, baseColor);
 
                 lb.OctahedronWires(turretPos, 0.35f, 0.63f, spin, turretColor);
                 lb.OctahedronWires(turretPos, 0.34f, 0.62f, spin, turretColor);
                 lb.OctahedronWires(turretPos, 0.36f, 0.64f, spin, turretColor);
             }
             lb.Flush();
+        }
 
-            // Additive glow pass — all towers batched
-            Raylib.BeginBlendMode(BlendMode.Additive);
+        private void DrawTowersGlow(float time)
+        {
+            var lb = _lineBatch;
+
             lb.Begin();
             foreach (var tower in _towerPlacement.PlacedTowers)
             {
-                int id = tower.EntityId;
-                float warpY = _warpManager.Initialized
-                    ? _warpManager.GetWarpOffset(tower.Position.X, tower.Position.Z)
-                    : 0f;
+                TowerPose(tower, time, out var pos, out var turretPos, out float spin, out var baseColor, out var turretColor);
 
-                var pos = new Vector3(tower.Position.X, 0.5f + warpY, tower.Position.Z);
-                bool selected = _selectedTower == tower;
-                bool hovered = _hoveredTower == tower && !selected;
-
-                var baseWireColor = selected
-                    ? new Color((byte)0, (byte)255, (byte)200, (byte)255)
-                    : hovered
-                        ? new Color((byte)0, (byte)230, (byte)255, (byte)240)
-                        : new Color((byte)0, (byte)180, (byte)255, (byte)200);
-
-                lb.CubeWires(pos, 1.75f, 1.15f, 1.75f,
-                    new Color(baseWireColor.R, baseWireColor.G, baseWireColor.B, (byte)50));
-
-                float bobPhase = _towerBobPhases.GetValueOrDefault(id, 0f);
-                float bob = MathF.Sin(time * 2f + bobPhase) * 0.06f;
-                var turretPos = new Vector3(tower.Position.X, 1.2f + warpY + bob, tower.Position.Z);
-
-                var turretColor = selected
-                    ? new Color((byte)0, (byte)255, (byte)200, (byte)255)
-                    : hovered
-                        ? new Color((byte)0, (byte)245, (byte)255, (byte)245)
-                        : new Color((byte)0, (byte)220, (byte)255, (byte)220);
-
-                float spin = (_towerSpinAngles.GetValueOrDefault(id, 0f)) * MathF.PI / 180f;
-
-                lb.OctahedronWires(turretPos, 0.45f, 0.78f, spin,
-                    new Color(turretColor.R, turretColor.G, turretColor.B, (byte)45));
-                lb.OctahedronWires(turretPos, 0.12f, 0.12f, spin,
-                    new Color(turretColor.R, turretColor.G, turretColor.B, (byte)30));
+                lb.CubeWires(pos, 1.75f, 1.15f, 1.75f, WithAlpha(baseColor, 50));
+                lb.OctahedronWires(turretPos, 0.45f, 0.78f, spin, WithAlpha(turretColor, 45));
+                lb.OctahedronWires(turretPos, 0.12f, 0.12f, spin, WithAlpha(turretColor, 30));
             }
-            lb.Flush();
-            Raylib.EndBlendMode();
 
-            // Range indicator for selected/hovered tower
-            if ((_selectedTower != null || _hoveredTower != null) && _gameManager.CurrentState == GameState.Preparing)
+            var ranged = _selectedTower ?? _hoveredTower;
+            if (ranged != null && _gameManager.CurrentState == GameState.Preparing)
             {
-                var tower = _selectedTower ?? _hoveredTower!;
-                float warpY = _warpManager.Initialized
-                    ? _warpManager.GetWarpOffset(tower.Position.X, tower.Position.Z)
-                    : 0f;
-                var pos = new Vector3(tower.Position.X, 0.5f + warpY, tower.Position.Z);
-                float range = tower.Data.BaseRange;
+                float range = ranged.Data.BaseRange;
                 var rangeColor = new Color(0, 255, 200, 50);
 
-                Raylib.BeginBlendMode(BlendMode.Additive);
-                lb.Begin();
                 const int segments = 64;
-                for (int i = 0; i < segments; i++)
+                var prev = new Vector3(ranged.Position.X + range, 0.02f, ranged.Position.Z);
+                for (int i = 1; i <= segments; i++)
                 {
-                    float a1 = (float)i / segments * MathF.Tau;
-                    float a2 = (float)(i + 1) / segments * MathF.Tau;
-                    var p1 = new Vector3(pos.X + MathF.Cos(a1) * range, 0.02f, pos.Z + MathF.Sin(a1) * range);
-                    var p2 = new Vector3(pos.X + MathF.Cos(a2) * range, 0.02f, pos.Z + MathF.Sin(a2) * range);
-                    lb.Line(p1, p2, rangeColor);
+                    float a = (float)i / segments * MathF.Tau;
+                    var next = new Vector3(ranged.Position.X + MathF.Cos(a) * range, 0.02f, ranged.Position.Z + MathF.Sin(a) * range);
+                    lb.Line(prev, next, rangeColor);
+                    prev = next;
                 }
-                lb.Flush();
-                Raylib.EndBlendMode();
+            }
+            lb.Flush();
+        }
+
+        private void TowerPose(Towers.Tower tower, float time, out Vector3 pos, out Vector3 turretPos,
+            out float spin, out Color baseColor, out Color turretColor)
+        {
+            float warpY = _warpManager.GetWarpOffset(tower.Position.X, tower.Position.Z);
+            float phase = tower.EntityId * TowerPhaseStep;
+            float bob = MathF.Sin(time * TowerBobSpeed + phase) * TowerBobHeight;
+
+            pos = new Vector3(tower.Position.X, 0.5f + warpY, tower.Position.Z);
+            turretPos = new Vector3(tower.Position.X, 1.2f + warpY + bob, tower.Position.Z);
+            spin = time * TowerSpinSpeed + phase;
+
+            if (_selectedTower == tower)
+            {
+                baseColor = TowerSelectedColor;
+                turretColor = TowerSelectedColor;
+            }
+            else if (_hoveredTower == tower)
+            {
+                baseColor = TowerBaseHoverColor;
+                turretColor = TowerTurretHoverColor;
+            }
+            else
+            {
+                baseColor = TowerBaseColor;
+                turretColor = TowerTurretColor;
             }
         }
 
-        private void DrawEnemies()
+        private static Color WithAlpha(Color c, byte alpha) => new(c.R, c.G, c.B, alpha);
+
+        private const float HitFlashDuration = 0.1f;
+
+        private void DrawEnemiesSolid(float time)
         {
-            float time = (float)Raylib.GetTime();
             var lb = _lineBatch;
 
-            // Solid pass — pyramids + health bars
             lb.Begin();
             foreach (var enemy in _enemySpawner.ActiveEnemies)
             {
                 if (!enemy.IsAlive) continue;
 
-                float warpY = _warpManager.Initialized
-                    ? _warpManager.GetWarpOffset(enemy.Position.X, enemy.Position.Z)
-                    : 0f;
-
-                var pos = new Vector3(enemy.Position.X, enemy.Position.Y + warpY, enemy.Position.Z);
+                var pos = WarpedPosition(enemy.Position);
                 float scale = enemy.Data.Scale.X;
+                var color = WithAlpha(UintToColor(enemy.Data.Color), 255);
 
-                var baseColor = UintToColor(enemy.Data.Color);
-                Color color;
                 float hitElapsed = time - enemy.Health.LastHitTime;
-                if (enemy.Health.LastHitTime >= 0f && hitElapsed < 0.1f)
+                if (enemy.Health.LastHitTime >= 0f && hitElapsed < HitFlashDuration)
                 {
-                    float t = hitElapsed / 0.1f;
-                    byte lr = (byte)(255 + (baseColor.R - 255) * t);
-                    byte lg = (byte)(255 + (baseColor.G - 255) * t);
-                    byte lbl = (byte)(255 + (baseColor.B - 255) * t);
-                    color = new Color(lr, lg, lbl, (byte)255);
-                }
-                else
-                {
-                    color = new Color(baseColor.R, baseColor.G, baseColor.B, (byte)255);
+                    float t = hitElapsed / HitFlashDuration;
+                    color = new Color(
+                        (byte)(255 + (color.R - 255) * t),
+                        (byte)(255 + (color.G - 255) * t),
+                        (byte)(255 + (color.B - 255) * t),
+                        (byte)255);
                 }
 
                 lb.PyramidThick(pos, scale, color);
@@ -284,35 +253,31 @@ namespace Gridlock.Core
                 lb.Line(barPos, barFilled, new Color(255, 50, 50, 255));
             }
             lb.Flush();
+        }
 
-            // Additive glow pass
-            Raylib.BeginBlendMode(BlendMode.Additive);
+        private void DrawEnemiesGlow(float time)
+        {
+            var lb = _lineBatch;
+
             lb.Begin();
             foreach (var enemy in _enemySpawner.ActiveEnemies)
             {
                 if (!enemy.IsAlive) continue;
 
-                float warpY = _warpManager.Initialized
-                    ? _warpManager.GetWarpOffset(enemy.Position.X, enemy.Position.Z)
-                    : 0f;
-
-                var pos = new Vector3(enemy.Position.X, enemy.Position.Y + warpY, enemy.Position.Z);
-                float scale = enemy.Data.Scale.X;
-                var baseColor = UintToColor(enemy.Data.Color);
-
                 float glowPulse = 0.85f + 0.15f * MathF.Sin(time * 4f + enemy.EntityId * 1.7f);
-                lb.PyramidWires(pos, scale * 1.15f * glowPulse,
-                    new Color(baseColor.R, baseColor.G, baseColor.B, (byte)40));
+                lb.PyramidWires(WarpedPosition(enemy.Position), enemy.Data.Scale.X * 1.15f * glowPulse,
+                    WithAlpha(UintToColor(enemy.Data.Color), 40));
             }
             lb.Flush();
-            Raylib.EndBlendMode();
         }
 
-        private void DrawProjectiles()
-        {
-            float time = (float)Raylib.GetTime();
-            int count = _projectiles.Count;
+        private Vector3 WarpedPosition(Vector3 p) =>
+            new(p.X, p.Y + _warpManager.GetWarpOffset(p.X, p.Z), p.Z);
 
+        // Position, colour and radius are computed once and replayed by the solid and glow passes.
+        private int CacheProjectiles(float time)
+        {
+            int count = _projectiles.Count;
             if (count > _projDrawCache.Length)
                 _projDrawCache = new ProjectileDrawData[count * 2];
             int cached = 0;
@@ -322,40 +287,29 @@ namespace Gridlock.Core
                 var proj = _projectiles[i];
                 if (proj.IsDestroyed) continue;
 
-                float warpY = _warpManager.Initialized
-                    ? _warpManager.GetWarpOffset(proj.Position.X, proj.Position.Z)
-                    : 0f;
+                var tags = proj.Context.Tags;
+                float radius = Math.Clamp(0.12f + proj.Context.Damage / 20f * 0.3f, 0.1f, 0.5f);
+                if (tags != ModTags.None)
+                    radius *= 0.9f + 0.1f * MathF.Sin(time * 6f + proj.EntityId * 0.3f);
 
-                var pos = new Vector3(proj.Position.X, proj.Position.Y + warpY, proj.Position.Z);
-                var color = GetProjectileColor(proj.Context.Tags);
-
-                float baseDamage = proj.Context.Damage;
-                float radius = MathF.Max(0.1f, MathF.Min(0.5f, 0.12f + baseDamage / 20f * 0.3f));
-
-                bool hasElement = proj.Context.Tags != ModTags.None;
-                float pulse = hasElement
-                    ? 0.9f + 0.1f * MathF.Sin(time * 6f + proj.GetHashCode() * 0.3f)
-                    : 1f;
-                float r = radius * pulse;
-
-                _projDrawCache[cached++] = new ProjectileDrawData { Position = pos, Color = color, Radius = r };
+                _projDrawCache[cached++] = new ProjectileDrawData
+                {
+                    Position = WarpedPosition(proj.Position),
+                    Color = GetProjectileColor(tags),
+                    Radius = radius
+                };
             }
 
-            DrawBillboardBatch(cached, 1f, 255);
-
-            Raylib.BeginBlendMode(BlendMode.Additive);
-            DrawBillboardBatch(cached, 1.6f, 30);
-            DrawBillboardBatch(cached, 2.4f, 12);
-            Raylib.EndBlendMode();
+            return cached;
         }
 
         private const int DiscSegments = 8;
-        private static readonly float[] _discCos = new float[DiscSegments];
-        private static readonly float[] _discSin = new float[DiscSegments];
+        private static readonly float[] _discCos = new float[DiscSegments + 1];
+        private static readonly float[] _discSin = new float[DiscSegments + 1];
 
         static GameLoop()
         {
-            for (int i = 0; i < DiscSegments; i++)
+            for (int i = 0; i <= DiscSegments; i++)
             {
                 float angle = i * MathF.Tau / DiscSegments;
                 _discCos[i] = MathF.Cos(angle);
@@ -367,9 +321,8 @@ namespace Gridlock.Core
         {
             if (count == 0) return;
 
-            var cam = _camera.Apply();
-            var forward = Vector3.Normalize(cam.Target - cam.Position);
-            var right = Vector3.Normalize(Vector3.Cross(forward, cam.Up));
+            var forward = Vector3.Normalize(_lastCamera.Target - _lastCamera.Position);
+            var right = Vector3.Normalize(Vector3.Cross(forward, _lastCamera.Up));
             var up = Vector3.Normalize(Vector3.Cross(right, forward));
 
             Rlgl.Begin(0x0004); // GL_TRIANGLES
@@ -377,19 +330,17 @@ namespace Gridlock.Core
             {
                 ref var d = ref _projDrawCache[i];
                 float r = d.Radius * scale;
-                var c = alpha == 255 ? d.Color : new Color(d.Color.R, d.Color.G, d.Color.B, alpha);
                 var p = d.Position;
 
-                for (int s = 0; s < DiscSegments; s++)
+                Rlgl.Color4ub(d.Color.R, d.Color.G, d.Color.B, alpha);
+                var prev = p + right * r;
+                for (int s = 1; s <= DiscSegments; s++)
                 {
-                    int next = (s + 1) & (DiscSegments - 1);
-                    var v1 = p + (right * _discCos[s] + up * _discSin[s]) * r;
-                    var v2 = p + (right * _discCos[next] + up * _discSin[next]) * r;
-
-                    Rlgl.Color4ub(c.R, c.G, c.B, c.A);
+                    var next = p + (right * _discCos[s] + up * _discSin[s]) * r;
                     Rlgl.Vertex3f(p.X, p.Y, p.Z);
-                    Rlgl.Vertex3f(v1.X, v1.Y, v1.Z);
-                    Rlgl.Vertex3f(v2.X, v2.Y, v2.Z);
+                    Rlgl.Vertex3f(prev.X, prev.Y, prev.Z);
+                    Rlgl.Vertex3f(next.X, next.Y, next.Z);
+                    prev = next;
                 }
             }
             Rlgl.End();
@@ -403,60 +354,54 @@ namespace Gridlock.Core
         }
         private ProjectileDrawData[] _projDrawCache = new ProjectileDrawData[64];
 
-        private void DrawPickups()
+        private void DrawPickups(float time, bool glow)
         {
-            float time = (float)Raylib.GetTime();
-
             foreach (var pickup in _lootDropper.ActivePickups)
             {
                 if (pickup.Collected || pickup.Expired) continue;
 
-                var pos = new Vector3(pickup.Position.X, pickup.Position.Y, pickup.Position.Z);
+                var pos = pickup.Position;
+                pos.Y += MathF.Sin(time * 3f + pos.X * 2f + pos.Z * 3f) * 0.05f;
                 float s = pickup.Scale;
                 var color = GetRarityColor(pickup.Rarity);
 
-                float bob = MathF.Sin(time * 3f + pos.X * 2f + pos.Z * 3f) * 0.05f;
-                var drawPos = new Vector3(pos.X, pos.Y + bob, pos.Z);
-
-                Raylib.DrawCube(drawPos, s, s, s, color);
-                Raylib.DrawCubeWires(drawPos, s * 1.1f, s * 1.1f, s * 1.1f, new Color(255, 255, 255, 120));
-
-                Raylib.BeginBlendMode(BlendMode.Additive);
-                Raylib.DrawCube(drawPos, s * 1.4f, s * 1.4f, s * 1.4f,
-                    new Color(color.R, color.G, color.B, (byte)30));
-                Raylib.EndBlendMode();
+                if (glow)
+                {
+                    Raylib.DrawCube(pos, s * 1.4f, s * 1.4f, s * 1.4f, WithAlpha(color, 30));
+                }
+                else
+                {
+                    Raylib.DrawCube(pos, s, s, s, color);
+                    Raylib.DrawCubeWires(pos, s * 1.1f, s * 1.1f, s * 1.1f, new Color(255, 255, 255, 120));
+                }
             }
         }
 
-        private void DrawPlacementPreview()
+        private static readonly Color PreviewValidColor = new(0, 255, 100, 255);
+        private static readonly Color PreviewInvalidColor = new(255, 50, 50, 255);
+
+        private void DrawPlacementPreview(float time, bool glow)
         {
-            if (!_towerPlacement.IsPreviewVisible) return;
-            if (_modPanel != null && _modPanel.IsOpen) return;
+            if (!_towerPlacement.IsPreviewVisible || _modPanel.IsOpen) return;
 
             var pos = _towerPlacement.PreviewPosition;
-            float warpY = _warpManager.Initialized
-                ? _warpManager.GetWarpOffset(pos.X, pos.Z)
-                : 0f;
+            var drawPos = new Vector3(pos.X, 0.5f + _warpManager.GetWarpOffset(pos.X, pos.Z), pos.Z);
+            var color = _towerPlacement.IsPreviewValid ? PreviewValidColor : PreviewInvalidColor;
 
-            var drawPos = new Vector3(pos.X, 0.5f + warpY, pos.Z);
-
-            var color = _towerPlacement.IsPreviewValid
-                ? new Color((byte)0, (byte)255, (byte)100, (byte)80)
-                : new Color((byte)255, (byte)50, (byte)50, (byte)80);
-
-            var wireColor = _towerPlacement.IsPreviewValid
-                ? new Color((byte)0, (byte)255, (byte)100, (byte)180)
-                : new Color((byte)255, (byte)50, (byte)50, (byte)180);
-
-            Raylib.DrawCube(drawPos, 1.6f, 1.0f, 1.6f, color);
-            Raylib.DrawCubeWires(drawPos, 1.7f, 1.1f, 1.7f, wireColor);
-
-            float pulse = 0.8f + 0.2f * MathF.Sin((float)Raylib.GetTime() * 4f);
-            Raylib.BeginBlendMode(BlendMode.Additive);
-            Raylib.DrawCubeWires(drawPos, 1.8f * pulse, 1.2f * pulse, 1.8f * pulse,
-                new Color(wireColor.R, wireColor.G, wireColor.B, (byte)35));
-            Raylib.EndBlendMode();
+            if (glow)
+            {
+                float pulse = 0.8f + 0.2f * MathF.Sin(time * 4f);
+                Raylib.DrawCubeWires(drawPos, 1.8f * pulse, 1.2f * pulse, 1.8f * pulse, WithAlpha(color, 35));
+            }
+            else
+            {
+                Raylib.DrawCube(drawPos, 1.6f, 1.0f, 1.6f, WithAlpha(color, 80));
+                Raylib.DrawCubeWires(drawPos, 1.7f, 1.1f, 1.7f, WithAlpha(color, 180));
+            }
         }
+
+        // Below the HUD top bar, whose right-hand side holds the operator status.
+        private const int FpsCounterY = 64;
 
         private void DrawHUD()
         {
@@ -494,7 +439,7 @@ namespace Gridlock.Core
                 rlImGui.End();
             }
 
-            Raylib.DrawFPS(Raylib.GetScreenWidth() - 100, 10);
+            Raylib.DrawFPS(Raylib.GetScreenWidth() - 100, (int)(FpsCounterY * Raylib.GetScreenHeight() / 1080f));
         }
 
         private static Color GetProjectileColor(ModTags tags) => ModTagsUtil.GetColor(tags);

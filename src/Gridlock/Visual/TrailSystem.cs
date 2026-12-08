@@ -26,6 +26,7 @@ namespace Gridlock.Visual
         private readonly Color[] _endColors;
         private readonly bool[] _alive;
         private int _nextId;
+        private readonly Rendering.LineBatch _batch = new();
 
         public TrailSystem()
         {
@@ -135,9 +136,10 @@ namespace Gridlock.Visual
             }
         }
 
-        public void Render(Camera3D camera)
+        // Glow pass only: the caller has additive blending on.
+        public void Render()
         {
-            Raylib.BeginBlendMode(BlendMode.Additive);
+            _batch.Begin();
 
             for (int t = 0; t < MaxTrails; t++)
             {
@@ -173,11 +175,11 @@ namespace Gridlock.Visual
                     byte alpha = (byte)(200f * midFade);
                     if (alpha < 2) continue;
 
-                    Rendering.LineBatch.ThickLine3D(a.Position, b.Position, new Color(r, g, bVal, alpha));
+                    _batch.Line(a.Position, b.Position, new Color(r, g, bVal, alpha));
                 }
             }
 
-            Raylib.EndBlendMode();
+            _batch.Flush();
         }
 
         public void Clear()

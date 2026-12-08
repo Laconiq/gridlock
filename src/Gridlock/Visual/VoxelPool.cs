@@ -80,7 +80,7 @@ namespace Gridlock.Visual
             }
         }
 
-        public void Render()
+        public void RenderSolid()
         {
             for (int i = 0; i < _count; i++)
             {
@@ -88,14 +88,14 @@ namespace Gridlock.Visual
                 float fade = age < SettleAge ? 1f : 1f - Math.Clamp((age - SettleAge) / (MaxAge - SettleAge), 0f, 1f);
                 float s = _sizes[i];
 
-                var drawPos = new System.Numerics.Vector3(_positions[i].X, _positions[i].Y, _positions[i].Z);
-
                 byte a = (byte)Math.Clamp((int)(255f * fade), 0, 255);
                 var color = new Color(_colors[i].R, _colors[i].G, _colors[i].B, a);
-                Raylib.DrawCube(drawPos, s, s, s, color);
+                Raylib.DrawCube(_positions[i], s, s, s, color);
             }
+        }
 
-            Raylib.BeginBlendMode(BlendMode.Additive);
+        public void RenderGlow()
+        {
             for (int i = 0; i < _count; i++)
             {
                 float age = _ages[i];
@@ -106,12 +106,10 @@ namespace Gridlock.Visual
                 if (glowFade < 0.05f) continue;
 
                 float s = _sizes[i] * 1.6f;
-                var drawPos = new System.Numerics.Vector3(_positions[i].X, _positions[i].Y, _positions[i].Z);
                 byte ga = (byte)Math.Clamp((int)(60f * glowFade), 0, 255);
-                Raylib.DrawCube(drawPos, s, s, s,
+                Raylib.DrawCube(_positions[i], s, s, s,
                     new Color(_colors[i].R, _colors[i].G, _colors[i].B, ga));
             }
-            Raylib.EndBlendMode();
         }
 
         public void Clear() { _count = 0; }

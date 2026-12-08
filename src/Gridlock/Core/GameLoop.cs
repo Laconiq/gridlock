@@ -54,9 +54,6 @@ namespace Gridlock.Core
         private DamageTextSystem _damageText = null!;
         private readonly LineBatch _lineBatch = new();
 
-        private readonly Dictionary<int, float> _towerSpinAngles = new();
-        private readonly Dictionary<int, float> _towerBobPhases = new();
-
         private HUD _hud = null!;
         private ModSlotPanel _modPanel = null!;
         private GameOverScreen _gameOverScreen = null!;
@@ -242,17 +239,28 @@ namespace Gridlock.Core
             int screenW = Raylib.GetScreenWidth();
             int screenH = Raylib.GetScreenHeight();
 
+            // With post-processing the scene goes to an offscreen target that is composited to
+            // the screen afterwards; without it the scene is drawn straight to the backbuffer.
             if (_postProcessingAvailable)
             {
-                prof.Begin("Render3D");
                 _postProcessing.OnResize(screenW, screenH);
                 _postProcessing.BeginScene();
-                Raylib.ClearBackground(Color.Black);
-                Raylib.BeginMode3D(cam);
-                Render3D(cam);
-                Raylib.EndMode3D();
+            }
+            else
+            {
+                Raylib.BeginDrawing();
+            }
+
+            prof.Begin("Render3D");
+            Raylib.ClearBackground(Color.Black);
+            Raylib.BeginMode3D(cam);
+            Render3D();
+            Raylib.EndMode3D();
+            prof.End();
+
+            if (_postProcessingAvailable)
+            {
                 Raylib.EndTextureMode();
-                prof.End();
 
                 prof.Begin("PostProcess");
                 _postProcessing.EndSceneAndComposite();
@@ -264,16 +272,6 @@ namespace Gridlock.Core
                 _postProcessing.DrawFinalToScreen();
                 prof.End();
             }
-            else
-            {
-                Raylib.BeginDrawing();
-                Raylib.ClearBackground(Color.Black);
-                prof.Begin("Render3D");
-                Raylib.BeginMode3D(cam);
-                Render3D(cam);
-                Raylib.EndMode3D();
-                prof.End();
-            }
 
             prof.Begin("HUD");
             DrawHUD();
@@ -281,7 +279,12 @@ namespace Gridlock.Core
 
             if (_pendingScreenshot != null)
             {
-                Raylib.TakeScreenshot(_pendingScreenshot);
+                // TakeScreenshot drops the directory part of its path, and the HUD is still sitting
+                // in the draw batch at this point.
+                Rlgl.DrawRenderBatchActive();
+                var image = Raylib.LoadImageFromScreen();
+                Raylib.ExportImage(image, _pendingScreenshot);
+                Raylib.UnloadImage(image);
                 _pendingScreenshot = null;
             }
 

@@ -114,10 +114,9 @@ namespace Gridlock.Visual
             }
         }
 
+        // Glow pass only: the caller has additive blending on.
         public void Render()
         {
-            Raylib.BeginBlendMode(BlendMode.Additive);
-
             for (int i = 0; i < _count; i++)
             {
                 ref var p = ref _particles[i];
@@ -143,8 +142,6 @@ namespace Gridlock.Visual
                         new Color(cr, cg, cb, glowA));
                 }
             }
-
-            Raylib.EndBlendMode();
         }
 
         public void Clear()

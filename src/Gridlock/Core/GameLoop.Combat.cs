@@ -14,14 +14,12 @@ namespace Gridlock.Core
         {
             RegisterProjectile(projectile);
 
-            float spawnWarpY = _warpManager.Initialized
-                ? _warpManager.GetWarpOffset(projectile.Position.X, projectile.Position.Z) : 0f;
+            float spawnWarpY = _warpManager.GetWarpOffset(projectile.Position.X, projectile.Position.Z);
             var muzzlePos = new Vector3(projectile.Position.X, projectile.Position.Y + spawnWarpY, projectile.Position.Z);
             var projectileColor = GetProjectileColor(projectile.Context.Tags);
             _particles.Burst(muzzlePos, 8, 7.5f, 0f, 0.09f, projectileColor, 18f);
 
-            if (_warpManager.Initialized)
-                _warpManager.DropStone(projectile.Position, 1.5f, 2f, projectileColor);
+            _warpManager.DropStone(projectile.Position, 1.5f, 2f, projectileColor);
 
             _soundManager.Play(SoundType.TowerFire, worldPos: projectile.Position);
         }
@@ -49,8 +47,7 @@ namespace Gridlock.Core
         {
             var projColor = GetProjectileColor(projectile.Context.Tags);
 
-            float warpY = _warpManager.Initialized
-                ? _warpManager.GetWarpOffset(projectile.Position.X, projectile.Position.Z) : 0f;
+            float warpY = _warpManager.GetWarpOffset(projectile.Position.X, projectile.Position.Z);
             var impactPos = new Vector3(projectile.Position.X, projectile.Position.Y + warpY, projectile.Position.Z);
 
             float intensity = Math.Clamp(projectile.Context.Damage / 30f, 0f, 1f);
@@ -60,8 +57,7 @@ namespace Gridlock.Core
             _particles.BurstSphere(impactPos, particleCount, particleSpeed, 5f, 0.15f, projColor);
             _impactFlash.Spawn(impactPos, projColor, 0.4f + 0.2f * intensity, 0.15f);
 
-            if (_warpManager.Initialized)
-                _warpManager.DropStone(projectile.Position, 3f, 3f, projColor);
+            _warpManager.DropStone(projectile.Position, 3f, 3f, projColor);
 
             int id = projectile.EntityId;
             if (_projectileTrails.TryGetValue(id, out int trailId))
@@ -100,8 +96,7 @@ namespace Gridlock.Core
                 if (proj.IsDestroyed) continue;
                 if (_projectileTrails.TryGetValue(proj.EntityId, out int trailId))
                 {
-                    float warpY = _warpManager.Initialized
-                        ? _warpManager.GetWarpOffset(proj.Position.X, proj.Position.Z) : 0f;
+                    float warpY = _warpManager.GetWarpOffset(proj.Position.X, proj.Position.Z);
                     var warpedPos = new Vector3(proj.Position.X, proj.Position.Y + warpY, proj.Position.Z);
                     _trails.AddPoint(trailId, warpedPos);
                 }

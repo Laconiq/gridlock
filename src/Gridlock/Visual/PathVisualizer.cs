@@ -14,6 +14,8 @@ namespace Gridlock.Visual
 
         private const float LineY = 0.15f;
         private const float DotRadius = 0.2f;
+        private const int DotRings = 4;
+        private const int DotSlices = 6;
 
         private const float PulseDuration = 0.96f;
         private const float PulseWidth = 0.15f;
@@ -25,7 +27,6 @@ namespace Gridlock.Visual
         private readonly List<Vector3[]> _routes = new();
         private readonly List<Vector3[]> _warpedRoutes = new();
         private readonly List<float[]> _segmentNorms = new();
-        private readonly List<(Vector3 a, Vector3 b, byte alpha)> _glowLines = new(64);
 
         private float _nextAmbientPulse;
         private float _elapsedTime;
@@ -115,83 +116,64 @@ namespace Gridlock.Visual
                 + (Random.Shared.NextSingle() * 2f - 1f) * AmbientPulseVariance;
         }
 
-        public void Render(Camera3D camera)
+        private float PulseT => _pulsing ? (_pulseElapsed / PulseDuration) * (1f + PulseWidth) : -1f;
+        private Color CurrentPulseColor => _pulsing ? _activePulseColor : PulseColor;
+
+        public void RenderSolid()
         {
-            float totalT = 1f + PulseWidth;
-            float t = _pulsing ? (_pulseElapsed / PulseDuration) * totalT : -1f;
+            float t = PulseT;
+            var pulseColor = CurrentPulseColor;
 
             for (int r = 0; r < _warpedRoutes.Count; r++)
             {
                 var points = _warpedRoutes[r];
-                if (points.Length < 2) continue;
-
-                var norms = r < _segmentNorms.Count ? _segmentNorms[r] : null;
+                var norms = _segmentNorms[r];
 
                 for (int i = 0; i < points.Length - 1; i++)
                 {
-                    float normA = norms != null ? norms[i] : (float)i / (points.Length - 1);
-                    float normB = norms != null ? norms[i + 1] : (float)(i + 1) / (points.Length - 1);
-
-                    float pulseA = GetPulseIntensity(normA, t);
-                    float pulseB = GetPulseIntensity(normB, t);
-                    float pulse = MathF.Max(pulseA, pulseB);
-
-                    var segColor = BlendPulse(BaseLineColor, _pulsing ? _activePulseColor : PulseColor, pulse);
-                    Rendering.LineBatch.ThickLine3D(points[i], points[i + 1], segColor);
-
-                    byte glowA = (byte)Math.Clamp(18 + (int)(40 * pulse), 0, 255);
-                    _glowLines.Add((points[i], points[i + 1], glowA));
+                    float pulse = MathF.Max(GetPulseIntensity(norms[i], t), GetPulseIntensity(norms[i + 1], t));
+                    Rendering.LineBatch.ThickLine3D(points[i], points[i + 1], BlendPulse(BaseLineColor, pulseColor, pulse));
                 }
-            }
-
-            Raylib.BeginBlendMode(BlendMode.Additive);
-            for (int i = 0; i < _glowLines.Count; i++)
-            {
-                var (a, b, ga) = _glowLines[i];
-                Rendering.LineBatch.ThickLine3D(a, b, new Color((byte)255, (byte)40, (byte)40, ga));
-            }
-            _glowLines.Clear();
-            Raylib.EndBlendMode();
-
-            for (int r = 0; r < _warpedRoutes.Count; r++)
-            {
-                var points = _warpedRoutes[r];
-                var norms = r < _segmentNorms.Count ? _segmentNorms[r] : null;
 
                 for (int i = 0; i < points.Length; i++)
                 {
-                    float norm = norms != null ? norms[i] : (float)i / MathF.Max(1, points.Length - 1);
-                    float pulse = GetPulseIntensity(norm, t);
-
-                    float scale = DotRadius * MathF.Max(1f, 1f + (DotFlashScale - 1f) * pulse);
-                    var dotColor = BlendPulse(BaseLineColor, _pulsing ? _activePulseColor : PulseColor, pulse);
-
-                    WireframeMeshes.DrawSphere(points[i], scale * 0.5f, dotColor);
+                    float pulse = GetPulseIntensity(norms[i], t);
+                    Raylib.DrawSphereEx(points[i], DotScale(pulse) * 0.5f, DotRings, DotSlices,
+                        BlendPulse(BaseLineColor, pulseColor, pulse));
                 }
             }
-
-            Raylib.BeginBlendMode(BlendMode.Additive);
-            for (int r = 0; r < _warpedRoutes.Count; r++)
-            {
-                var points = _warpedRoutes[r];
-                var norms = r < _segmentNorms.Count ? _segmentNorms[r] : null;
-
-                for (int i = 0; i < points.Length; i++)
-                {
-                    float norm = norms != null ? norms[i] : (float)i / MathF.Max(1, points.Length - 1);
-                    float pulse = GetPulseIntensity(norm, t);
-
-                    if (pulse > 0.05f)
-                    {
-                        float glowScale = DotRadius * MathF.Max(1f, 1f + (DotFlashScale - 1f) * pulse);
-                        byte glowA = (byte)Math.Clamp(10 + (int)(55 * pulse), 0, 255);
-                        WireframeMeshes.DrawSphere(points[i], glowScale,
-                            new Color(PulseColor.R, PulseColor.G, PulseColor.B, glowA));
-                    }
-                }
-            }
-            Raylib.EndBlendMode();
         }
+
+        // Glow pass only: the caller has additive blending on.
+        public void RenderGlow()
+        {
+            float t = PulseT;
+
+            for (int r = 0; r < _warpedRoutes.Count; r++)
+            {
+                var points = _warpedRoutes[r];
+                var norms = _segmentNorms[r];
+
+                for (int i = 0; i < points.Length - 1; i++)
+                {
+                    float pulse = MathF.Max(GetPulseIntensity(norms[i], t), GetPulseIntensity(norms[i + 1], t));
+                    byte glowA = (byte)Math.Clamp(18 + (int)(40 * pulse), 0, 255);
+                    Rendering.LineBatch.ThickLine3D(points[i], points[i + 1], new Color((byte)255, (byte)40, (byte)40, glowA));
+                }
+
+                for (int i = 0; i < points.Length; i++)
+                {
+                    float pulse = GetPulseIntensity(norms[i], t);
+                    if (pulse <= 0.05f) continue;
+
+                    byte glowA = (byte)Math.Clamp(10 + (int)(55 * pulse), 0, 255);
+                    Raylib.DrawSphereEx(points[i], DotScale(pulse), DotRings, DotSlices,
+                        new Color(PulseColor.R, PulseColor.G, PulseColor.B, glowA));
+                }
+            }
+        }
+
+        private static float DotScale(float pulse) => DotRadius * (1f + (DotFlashScale - 1f) * pulse);
 
         private static float GetPulseIntensity(float normalizedPos, float t)
         {

@@ -9,6 +9,10 @@ namespace Gridlock.Visual
         public static ImpactFlash? Instance { get; private set; }
 
         private const int MaxFlashes = 32;
+        // Flashes are soft additive blobs under bloom: a coarse sphere reads the same as raylib's
+        // default 16x16 one for a fraction of the vertices.
+        private const int SphereRings = 8;
+        private const int SphereSlices = 12;
 
         private struct Flash
         {
@@ -68,9 +72,9 @@ namespace Gridlock.Visual
             }
         }
 
+        // Glow pass only: the caller has additive blending on.
         public void Render()
         {
-            Raylib.BeginBlendMode(BlendMode.Additive);
             for (int i = 0; i < _count; i++)
             {
                 ref var f = ref _flashes[i];
@@ -82,21 +86,18 @@ namespace Gridlock.Visual
                 float midRadius = f.Size * expand * 0.7f;
                 float outerRadius = f.Size * expand * 1.1f;
 
-                var drawPos = new System.Numerics.Vector3(f.Pos.X, f.Pos.Y, f.Pos.Z);
-
                 byte coreA = (byte)Math.Clamp((int)(200 * fade), 0, 255);
-                Raylib.DrawSphere(drawPos, coreRadius,
+                Raylib.DrawSphereEx(f.Pos, coreRadius, SphereRings, SphereSlices,
                     new Color((byte)255, (byte)255, (byte)255, coreA));
 
                 byte midA = (byte)Math.Clamp((int)(120 * fade), 0, 255);
-                Raylib.DrawSphere(drawPos, midRadius,
+                Raylib.DrawSphereEx(f.Pos, midRadius, SphereRings, SphereSlices,
                     new Color(f.Col.R, f.Col.G, f.Col.B, midA));
 
                 byte outerA = (byte)Math.Clamp((int)(40 * fade), 0, 255);
-                Raylib.DrawSphere(drawPos, outerRadius,
+                Raylib.DrawSphereEx(f.Pos, outerRadius, SphereRings, SphereSlices,
                     new Color(f.Col.R, f.Col.G, f.Col.B, outerA));
             }
-            Raylib.EndBlendMode();
         }
 
         public void Clear() { _count = 0; }

@@ -38,6 +38,7 @@ namespace Gridlock.Grid
         private byte[] _colorBytes = Array.Empty<byte>();
 
         private bool _initialized;
+        private int _uploadedWarpVersion;
         private Shader _gridShader;
         private bool _hasShader;
         public bool HasShader => _hasShader;
@@ -257,8 +258,11 @@ namespace Gridlock.Grid
                 _cellMapDirty = false;
             }
 
-            if (!_warpManager.IsSleeping)
+            if (_uploadedWarpVersion != _warpManager.Version)
+            {
+                _uploadedWarpVersion = _warpManager.Version;
                 UpdateMeshBuffers();
+            }
         }
 
         private unsafe void UpdateMeshBuffers()
