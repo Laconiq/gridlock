@@ -40,7 +40,5 @@ namespace Gridlock.Mods.Pipeline.Stages
                 ctx.Direction = Vector3.Normalize(dir);
             ctx.Consumed = false;
         }
-
-        public IModStage Clone() => new BounceStage();
     }
 }

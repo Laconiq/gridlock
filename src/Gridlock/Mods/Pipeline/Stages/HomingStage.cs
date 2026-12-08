@@ -56,7 +56,5 @@ namespace Gridlock.Mods.Pipeline.Stages
 
             return best;
         }
-
-        public IModStage Clone() => new HomingStage { TurnSpeed = TurnSpeed };
     }
 }

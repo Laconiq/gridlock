@@ -27,7 +27,5 @@ namespace Gridlock.Mods.Pipeline.Stages
 
             DamageTextSystem.Instance?.Spawn(ctx.Position, ctx.Damage, color);
         }
-
-        public IModStage Clone() => new ImpactFeedbackStage();
     }
 }

@@ -18,7 +18,5 @@ namespace Gridlock.Mods.Pipeline.Stages
             if (ctx.Synergies.Contains(SynergyEffect.Siphon))
                 ctx.ObjectiveHealer?.Heal(voidDamage);
         }
-
-        public IModStage Clone() => new VoidStage { HpPercent = HpPercent };
     }
 }

@@ -53,11 +53,5 @@ namespace Gridlock.Mods.Pipeline.Stages
                 origin = best.Position;
             }
         }
-
-        public IModStage Clone() => new ShockStage
-        {
-            ChainCount = ChainCount,
-            ChainRadius = ChainRadius
-        };
     }
 }

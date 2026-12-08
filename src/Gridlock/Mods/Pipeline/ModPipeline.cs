@@ -26,29 +26,18 @@ namespace Gridlock.Mods.Pipeline
                 stages[i].Execute(ref ctx);
         }
 
-        public ModPipeline Clone()
+        // Stages hold no per-projectile state, so a derived pipeline shares the stage instances.
+        public ModPipeline WithoutPhase(StagePhase phase)
         {
-            var clone = new ModPipeline();
-            foreach (var (stage, tag) in _allStages)
-                clone._allStages.Add((stage.Clone(), tag));
-
-            clone._accumulatedTags = _accumulatedTags;
-            clone.RebuildPhaseMap();
-            return clone;
-        }
-
-        public ModPipeline CloneExcludingPhase(StagePhase phase)
-        {
-            var clone = new ModPipeline();
+            var result = new ModPipeline();
             foreach (var (stage, tag) in _allStages)
             {
                 if (stage.Phase == phase) continue;
-                clone._allStages.Add((stage.Clone(), tag));
+                result._allStages.Add((stage, tag));
+                result._accumulatedTags |= tag;
             }
-            clone.RebuildPhaseMap();
-            foreach (var (_, tag) in clone._allStages)
-                clone._accumulatedTags |= tag;
-            return clone;
+            result.RebuildPhaseMap();
+            return result;
         }
 
         private void RebuildPhaseMap()

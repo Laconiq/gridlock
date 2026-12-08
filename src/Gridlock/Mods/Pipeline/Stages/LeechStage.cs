@@ -13,7 +13,5 @@ namespace Gridlock.Mods.Pipeline.Stages
                 percent = 0.4f;
             ctx.ObjectiveHealer?.Heal(ctx.Damage * percent);
         }
-
-        public IModStage Clone() => new LeechStage { LeechPercent = LeechPercent };
     }
 }

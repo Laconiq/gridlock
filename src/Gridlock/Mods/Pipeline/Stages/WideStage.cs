@@ -38,7 +38,5 @@ namespace Gridlock.Mods.Pipeline.Stages
                 enemy.Damageable?.TakeDamage(dmg);
             }
         }
-
-        public IModStage Clone() => new WideStage();
     }
 }

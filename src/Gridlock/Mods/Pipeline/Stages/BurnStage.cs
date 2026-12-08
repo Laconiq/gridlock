@@ -23,12 +23,5 @@ namespace Gridlock.Mods.Pipeline.Stages
                 TickInterval = BurnTickInterval
             });
         }
-
-        public IModStage Clone() => new BurnStage
-        {
-            BurnDamage = BurnDamage,
-            BurnDuration = BurnDuration,
-            BurnTickInterval = BurnTickInterval
-        };
     }
 }

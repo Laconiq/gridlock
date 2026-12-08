@@ -33,7 +33,7 @@ namespace Gridlock.Mods.Pipeline.Stages
             if (owner != null && owner != _cachedOwner)
             {
                 _cachedOwner = owner;
-                _cachedChild = owner.CloneExcludingPhase(StagePhase.Configure);
+                _cachedChild = owner.WithoutPhase(StagePhase.Configure);
             }
             var child = owner != null ? _cachedChild : null;
 
@@ -63,12 +63,5 @@ namespace Gridlock.Mods.Pipeline.Stages
                 -dir.X * sin + dir.Z * cos
             );
         }
-
-        public IModStage Clone() => new SplitStage
-        {
-            ArcDegrees = ArcDegrees,
-            ExtraCount = ExtraCount,
-            BarrageBonus = BarrageBonus
-        };
     }
 }

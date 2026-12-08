@@ -14,12 +14,5 @@ namespace Gridlock.Mods.Pipeline.Stages
             ctx.Speed *= SpeedMultiplier;
             ctx.Size *= SizeMultiplier;
         }
-
-        public IModStage Clone() => new HeavyStage
-        {
-            DamageMultiplier = DamageMultiplier,
-            SpeedMultiplier = SpeedMultiplier,
-            SizeMultiplier = SizeMultiplier,
-        };
     }
 }

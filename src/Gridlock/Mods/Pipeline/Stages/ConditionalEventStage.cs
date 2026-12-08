@@ -1,53 +1,27 @@
-using System.Numerics;
 using Gridlock.Combat;
 
 namespace Gridlock.Mods.Pipeline.Stages
 {
-    public sealed class ConditionalEventStage : IModStage
+    public sealed class ConditionalEventStage : EventStage
     {
-        public ModPipeline? SubPipeline;
-        public float DamageScale = 0.6f;
+        private const float LowHpThreshold = 0.3f;
+
         public ModType ConditionType;
 
-        public StagePhase Phase => StagePhase.OnHit;
+        public override StagePhase Phase => StagePhase.OnHit;
 
-        public void Execute(ref ModContext ctx)
+        protected override bool ShouldFire(ref ModContext ctx)
         {
-            if (SubPipeline == null || ctx.HitTarget == null) return;
-            if (!EvaluateCondition(ref ctx)) return;
-            var target = ctx.HitTarget ?? ctx.Target;
-            ctx.SpawnRequests.Add(new SpawnRequest
-            {
-                Origin = new Vector3(ctx.Position.X, 0.5f, ctx.Position.Z),
-                Direction = SpawnRequest.RandomDirectionExcluding(ctx.Direction),
-                Pipeline = SubPipeline,
-                DamageScale = DamageScale,
-                Target = target
-            });
-        }
+            var hit = ctx.HitTarget;
+            if (hit == null) return false;
 
-        private bool EvaluateCondition(ref ModContext ctx)
-        {
             return ConditionType switch
             {
-                ModType.IfBurning => ctx.HitTarget?.StatusEffects?.HasEffectOfType(StatusEffectType.DamageOverTime) ?? false,
-                ModType.IfFrozen => ctx.HitTarget?.StatusEffects?.HasEffectOfType(StatusEffectType.Slow) ?? false,
-                ModType.IfLow => IsLowHP(ctx.HitTarget),
+                ModType.IfBurning => hit.StatusEffects?.HasEffectOfType(StatusEffectType.DamageOverTime) ?? false,
+                ModType.IfFrozen => hit.StatusEffects?.HasEffectOfType(StatusEffectType.Slow) ?? false,
+                ModType.IfLow => hit.MaxHP > 0f && hit.CurrentHP / hit.MaxHP < LowHpThreshold,
                 _ => false
             };
         }
-
-        private static bool IsLowHP(ITargetable? target)
-        {
-            if (target == null || target.MaxHP <= 0f) return false;
-            return target.CurrentHP / target.MaxHP < 0.3f;
-        }
-
-        public IModStage Clone() => new ConditionalEventStage
-        {
-            SubPipeline = SubPipeline?.Clone(),
-            DamageScale = DamageScale,
-            ConditionType = ConditionType
-        };
     }
 }

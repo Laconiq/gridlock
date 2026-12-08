@@ -4,6 +4,5 @@ namespace Gridlock.Mods.Pipeline
     {
         StagePhase Phase { get; }
         void Execute(ref ModContext ctx);
-        IModStage Clone();
     }
 }

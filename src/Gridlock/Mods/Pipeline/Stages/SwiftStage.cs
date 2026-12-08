@@ -12,11 +12,5 @@ namespace Gridlock.Mods.Pipeline.Stages
             ctx.Damage *= DamageMultiplier;
             ctx.Speed *= SpeedMultiplier;
         }
-
-        public IModStage Clone() => new SwiftStage
-        {
-            DamageMultiplier = DamageMultiplier,
-            SpeedMultiplier = SpeedMultiplier,
-        };
     }
 }

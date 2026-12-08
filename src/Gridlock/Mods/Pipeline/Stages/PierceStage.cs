@@ -11,7 +11,5 @@ namespace Gridlock.Mods.Pipeline.Stages
             ctx.PierceRemaining--;
             ctx.Consumed = false;
         }
-
-        public IModStage Clone() => new PierceStage();
     }
 }

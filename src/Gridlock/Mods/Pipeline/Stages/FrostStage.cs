@@ -32,12 +32,5 @@ namespace Gridlock.Mods.Pipeline.Stages
                 });
             }
         }
-
-        public IModStage Clone() => new FrostStage
-        {
-            SlowValue = SlowValue,
-            Duration = Duration,
-            BlizzardStunDuration = BlizzardStunDuration
-        };
     }
 }
